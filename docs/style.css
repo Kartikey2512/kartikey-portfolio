@@ -41,7 +41,6 @@ nav a[aria-current]::after{transform:scale(1)}
 h1,h2{font-size:clamp(4.7rem,min(8.45vw,14.2svh),11.9rem);font-family:Anton,Impact,sans-serif;font-weight:400;text-transform:uppercase;letter-spacing:-.006em;line-height:1.05;margin-left:-.025em}
 h1{margin-top:.19em;margin-bottom:.34em;font-size:clamp(4.75rem,min(10vw,15svh),13rem)}
 h1 span{color:var(--red)}
-#passage{position:fixed;z-index:16;inset:0;pointer-events:none;width:100%;height:100%;opacity:0}
 .download{margin-top:1.7rem}
 .explore.download svg,.explore.download:hover svg{transform:none;width:20px;height:20px}
 
@@ -67,7 +66,7 @@ h2{font-size:clamp(3.2rem,min(5.8vw,9vh),8rem)}
 #work-title{font-size:clamp(2.75rem,7svh,6rem)}
 .panel{overflow:visible;position:absolute;left:0;top:0;cursor:pointer;backface-visibility:hidden;background:#121212}
 .panel img,.panel:after{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
-.panel img{transition:filter .25s}
+.panel img{filter:brightness(1.13) saturate(.78) contrast(.91);transition:filter .4s}
 .panel:after{content:"";position:absolute;top:109%;left:0;background:var(--art) center / cover;transform:scaleY(-1);mask-image:linear-gradient(transparent 79%,#000 100%);opacity:.28}
 .panel:focus-visible{outline-offset:-3px}
 .floor{position:absolute;inset:76% 0 0;background:linear-gradient(#11111475,transparent),linear-gradient(90deg,#30090c33,transparent 40% 60%,#30090c33);mask-image:linear-gradient(transparent,#000 25%,#000 66%,transparent)}
@@ -113,7 +112,7 @@ nav a:hover,.social a:hover,.connections a:hover,.return:hover,.email a:hover,#c
 .social a:hover{transform:translateY(-3px)}
 .explore:hover,.controls button:hover{border-color:#eb2822;background:#c11b17}
 .explore:hover svg{transform:rotate(90deg);color:white}
-.panel:hover img{filter:brightness(1.065)}
+.panel:hover img{filter:brightness(1.19) saturate(.88) contrast(.95)}
 }
 @media(max-width:1050px){
 #about{padding-inline:6vw;gap:3vw}.tree{width:39%}.bio{width:58%}
@@ -205,3 +204,38 @@ h1{font-size:14svh;margin:.18em 0 .28em -.05em}
   #project-text{min-height:14rem}
   .hero .eyebrow{font-size:.71rem}
 }
+
+/* The rail leaves the full width available to phones and portrait tablets. */
+@media(min-width:901px) and (orientation:landscape) and (min-height:501px){
+  :root{--rail:clamp(56px,4.8vw,76px);--edge:4vw}
+  main{margin-left:var(--rail)}
+  header{left:var(--rail);width:calc(100% - var(--rail));grid-template-columns:1fr 1fr}
+  nav{position:fixed;inset:0 auto 0 0;width:var(--rail);height:100dvh;background:#010101;
+      flex-direction:column;align-items:center;gap:clamp(12px,5.2vh,64px);
+      padding-top:clamp(16px,3vh,38px);letter-spacing:.045em;font-size:clamp(.875rem,1.05vw,1.1rem);font-weight:800}
+  nav a{writing-mode:vertical-rl;transform:rotate(180deg);color:var(--white);
+      display:flex;align-items:center;justify-content:center;padding:13px 0;
+      width:69%;min-height:max-content;transition:background-color .2s,color .2s}
+  nav a[aria-current],nav a[aria-current]:hover{color:white;background:#e4130e}
+  nav a::after{display:none}
+  .hero{margin-left:6vw}
+  #about{padding-inline:7vw}
+  #atmosphere{left:var(--rail);width:calc(100% - var(--rail))}
+}
+#intro{position:fixed;inset:0;background:#040303;z-index:50;display:grid;place-items:center;
+       pointer-events:none;transition:opacity .44s ease;animation:introFallback .4s 2.5s both}
+#intro.ready{opacity:0;animation:none}
+.eclipse-mark{position:relative;isolation:isolate;display:grid;place-items:center;width:144px;
+    aspect-ratio:1;border-radius:50%;background:#ff2922;box-shadow:0 0 46px #d21b1666,0 0 110px #8c0a0a70;
+    animation:arrive 1s cubic-bezier(.2,.7,.25,1) both}
+.eclipse-mark:before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;background:#040303;
+    animation:crossing 1.05s cubic-bezier(.58,0,.19,1) both}
+.eclipse-mark:after{content:'';position:absolute;inset:-13px;border:1px solid #ff524336;
+    border-radius:inherit;border-top-color:#ff342b;animation:orbit 1.35s linear infinite}
+.eclipse-mark img{animation:revealLogo .6s .34s ease both}
+@keyframes arrive{from{opacity:0;transform:scale(.68)}to{opacity:1;transform:scale(1)}}
+@keyframes crossing{from{transform:translate(-105%,10%)}to{transform:translate(2%,-1%) scale(.968)}}
+@keyframes orbit{to{transform:rotate(360deg)}}
+@keyframes revealLogo{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes introFallback{from{visibility:visible}to{visibility:hidden}}
+@media(prefers-reduced-motion:reduce){#intro{display:none}}

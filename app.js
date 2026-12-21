@@ -8,28 +8,28 @@ const nav = [...document.querySelectorAll('nav a')];
 const indexOf = value => (value % 5 + 5) % 5;
 const projects = [
   {
-    title:'Financial Services Cloud migration', art:'cloud',
+    title:'Financial Services Cloud migration', art:'pagoda',
     story:'I led the move to Salesforce Financial Services Cloud at Bajaj Finserv Health. The new Vlocity architecture cut technical debt by 35%.',
     tech:'Financial Services Cloud · Vlocity'
   },{
-    title:'Claim eligibility', art:'eligibility',
+    title:'Claim eligibility', art:'gate',
     story:'I built an OmniStudio framework to check whether a claim qualifies for coverage. It cut processing time by 30%.',
     tech:'Salesforce · OmniStudio'
   },{
-    title:'Real-time claim adjudication', art:'signal',
+    title:'Real-time claim adjudication', art:'koi',
     story:'I connected Salesforce to external systems through REST APIs so claims could be assessed in real time. The integrations handle over 5,000 transactions a day.',
     tech:'Salesforce · REST APIs'
   },{
-    title:'External file storage', art:'storage',
+    title:'External file storage', art:'tree',
     story:'I built an integration that moves files from Salesforce to external storage. It reduced storage consumption in Salesforce by 60%.',
     tech:'Salesforce · External storage'
   },{
-    title:'Medical assessment portal', art:'portal',
+    title:'Medical assessment portal', art:'bridge',
     story:'I built an Experience Cloud portal for real-time medical assessments, with access controls to protect records and APIs to connect external systems.',
     tech:'Experience Cloud · API integration'
   }
 ];
-let activeSection = 0, scrollYRatio = 0;
+let activeSection = 0;
 const mouse = {x:0,y:0}, pointer = {x:0,y:0};
 function updateScroll(){
   const middle = innerHeight*.5;
@@ -38,7 +38,7 @@ function updateScroll(){
     activeSection=next;
     nav.forEach((a,i)=>i===next?a.setAttribute('aria-current','location'):a.removeAttribute('aria-current'));
   }
-  scrollYRatio = Math.min(1,Math.max(0,scrollY / sections[1].offsetTop));
+  $('#atmosphere').style.opacity = activeSection===1 ? '.08' : '1';
 }
 addEventListener('scroll',updateScroll,{passive:true});
 addEventListener('resize',updateScroll);
@@ -125,7 +125,14 @@ const panels=projects.map((project,i)=>{
 });
 function choose(value){
   target=value;
+  if(reduced.matches)position=target;
+  changed=true;
+}
+let selected=-1;
+function describe(value){
   const active=indexOf(value), project=projects[active];
+  if(active===selected)return;
+  selected=active;
   if(document.activeElement?.classList.contains('panel'))panels[active].element.focus({preventScroll:true});
   $('.counter strong').textContent='0'+(active+1);
   $('#project-text h3').textContent=project.title;
@@ -136,10 +143,10 @@ function choose(value){
     if(i===active)card.element.setAttribute('aria-current','true');
     else card.element.removeAttribute('aria-current');
   });
-  if(!reduced.matches)$('#project-text').animate([{opacity:.22,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:320,easing:'ease-out'});
+  if(!reduced.matches)$('#project-text').animate([{opacity:.22,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:480,easing:'ease-out'});
   changed=true;
 }
-choose(0);
+describe(0);
 $('#prev').onclick=()=>choose(target-1);
 $('#next').onclick=()=>choose(target+1);
 addEventListener('keydown',e=>{
@@ -152,7 +159,7 @@ let didDrag=false;
 dome.addEventListener('pointerdown',event=>{
   if(!event.isPrimary || event.button!==0)return;
   didDrag=false;
-  grab={x:event.clientX,start:position,id:event.pointerId,at:event.timeStamp,last:event.clientX,speed:0};
+  grab={x:event.clientX,start:position,goal:position,id:event.pointerId};
 });
 dome.addEventListener('pointermove',event=>{
   if(!grab || event.pointerId!==grab.id)return;
@@ -161,39 +168,32 @@ dome.addEventListener('pointermove',event=>{
     dome.setPointerCapture(grab.id);
     didDrag=true;dome.classList.add('dragging');
   }
-  if(didDrag){
-    const elapsed=Math.max(1,event.timeStamp-grab.at);
-    grab.speed=grab.speed*.52+.48*(grab.last-event.clientX)/elapsed;
-    grab.last=event.clientX;grab.at=event.timeStamp;
-    position=grab.start+delta/step;changed=true;
-  }
+  if(didDrag)grab.goal=grab.start+delta/step;
 });
 function release(e){
-  if(grab && e.pointerId===grab.id){
-    if(didDrag){
-      const velocity=e.type==='pointerup' && e.timeStamp-grab.at<90 && !reduced.matches?grab.speed:0;
-      const coast=MathUtils.clamp(velocity*113/step,-.65,.65);
-      let nearest=Math.round(position+coast);
-      if(Math.round(position)===Math.round(grab.start)&&nearest===Math.round(grab.start)&&Math.abs(position-grab.start)>.14)
-        nearest+=Math.sign(position-grab.start);
-      choose(nearest);
-    }
-    grab=null;dome.classList.remove('dragging');
+  if(!grab || e.pointerId!==grab.id)return;
+  if(didDrag){
+    const amount=grab.goal-grab.start;
+    const start=Math.round(grab.start);
+    let nearest=Math.round(grab.goal);
+    if(nearest===start && Math.abs(amount)>.16)nearest+=Math.sign(amount);
+    choose(e.type==='pointercancel'?Math.round(position):nearest);
   }
+  grab=null;dome.classList.remove('dragging');
 }
 addEventListener('pointerup',release);addEventListener('pointercancel',release);
 let wheelDelta=0,lastWheel=0;
 dome.addEventListener('wheel',e=>{
   if(grab || Math.abs(e.deltaX)<=Math.abs(e.deltaY))return;
   e.preventDefault();
-  if(performance.now()-lastWheel<390)return;
+  if(performance.now()-lastWheel<820)return;
   wheelDelta+=e.deltaX;
-  if(Math.abs(wheelDelta)>32){choose(target+Math.sign(wheelDelta));wheelDelta=0;lastWheel=performance.now()}
+  if(Math.abs(wheelDelta)>60){choose(target+Math.sign(wheelDelta));wheelDelta=0;lastWheel=performance.now()}
 },{passive:false});
 new IntersectionObserver(entries=>{show=entries[0].isIntersecting;changed=true}).observe(dome);
 
 const v=new Vector3();
-let approach=0, oldApproach=-1;
+let speed=0;
 function layout(){
   w=dome.clientWidth;h=dome.clientHeight;
   renderer.setSize(w,h);
@@ -204,7 +204,7 @@ function layout(){
   // stay out of frame until rotation brings them into view.
   radius=Math.min(w*.85,panelWidth*2.82);
   angle=2*Math.atan(panelWidth/(2*radius))*(compact ? 1.055 : 1.16);
-  step=panelWidth*1.02;
+  step=panelWidth*(compact?1.65:2.0);
   camera.fov=MathUtils.radToDeg(2*Math.atan(h/(2*radius)));
   camera.aspect=w/h;camera.near=1;camera.far=radius*6;
   camera.updateProjectionMatrix();
@@ -219,17 +219,26 @@ layout();
 
 function rotate(dt){
   if(!show)return;
-  if(!grab && position!==target){
-    position=MathUtils.damp(position,target,8.6,dt);
-    if(Math.abs(position-target)<.0006 || reduced.matches)position=target;
+  const dragging=grab && didDrag;
+  const goal=dragging?grab.goal:target;
+  // Analytic critically damped spring. Keep velocity continuous from
+  // the drag to the snap, without flick acceleration or overshoot.
+  if(position!==goal || speed!==0){
+    const rate=dragging?19:5.75;
+    const error=position-goal;
+    const impulse=(speed+rate*error)*dt;
+    const decay=Math.exp(-rate*dt);
+    position=goal+(error+impulse)*decay;
+    speed=(speed-rate*impulse)*decay;
+    if(reduced.matches || (Math.abs(goal-position)<.00025 && Math.abs(speed)<.002)){
+      position=goal;speed=0;
+    }
     changed=true;
   }
-  if(!changed && oldApproach===approach)return;
-  oldApproach=approach;
+  if(!changed)return;
   changed=false;
-  // Dolly back out of the centre panel on arrival.
-  camera.position.set(0,-h*.027,-radius*.61*approach);
-  hemisphere.rotation.z=-.075*approach;
+  describe(Math.round(position));
+  camera.position.set(0,-h*.027,0);
   panels.forEach((panel,index)=>{
     const offset=indexOf(index-position+2.5)-2.5;
     const theta=offset*angle;
@@ -241,71 +250,6 @@ function rotate(dt){
     panel.element.style.filter='brightness('+(1-.095*Math.min(1,distance))+')';
   });
   renderer.render(world,camera);
-}
-
-// A short flight through a dim, red-lit passage bridges the two scenes.
-// The transition never intercepts scroll or pointer events.
-const portal=$('#passage'), brush=portal.getContext('2d');
-const atmosphere=$('#atmosphere');
-const streaks=Array.from({length:140},(_,i)=>({
-  x:Math.cos(i*137.508)*(.14+(i%13)*.055),
-  y:Math.sin(i*137.508)*(.14+(i%13)*.055),
-  z:(i*.618034)%1
-}));
-let launch=0, armed=true, previousView=0, skipUntil=0;
-document.querySelectorAll('a[href^="#"]:not([href="#projects"])').forEach(link=>{
-  link.addEventListener('click',()=>{skipUntil=performance.now()+1250});
-});
-function enter(){
-  if(!armed || reduced.matches)return;
-  armed=false;
-  launch=performance.now();
-  portal.width=innerWidth;portal.height=innerHeight;
-  portal.hidden=false;
-}
-document.querySelectorAll('a[href="#projects"]').forEach(link=>link.addEventListener('click',e=>{
-  if(!e.ctrlKey && !e.metaKey && !e.shiftKey && activeSection!==1)enter();
-}));
-function travel(now){
-  const workTop=sections[1].getBoundingClientRect().top/innerHeight;
-  const view=MathUtils.clamp(1-Math.abs(workTop),0,1);
-  if(view<.05 && !launch)armed=true;
-  if(now>skipUntil && previousView<.4 && view>=.4 && view<.96 && view>previousView)enter();
-  previousView=view;
-  const fade=MathUtils.smoothstep(view,.1,.84);
-  atmosphere.style.opacity=String(1-.93*fade);
-  if(!launch)return;
-  const t=Math.max(0,(now-launch)/1180);
-  if(t>=1 || reduced.matches || (t>.55 && view<.1)){
-    launch=0;portal.hidden=true;approach=0;return;
-  }
-  const W=portal.width,H=portal.height,depth=t*t;
-  approach=1-MathUtils.smootherstep(t,.33,1);
-  const alpha=MathUtils.smoothstep(t,0,.24)*(1-MathUtils.smoothstep(t,.48,.9));
-  portal.style.opacity=String(alpha);
-  if(!alpha)return;
-  brush.save();brush.translate(W/2,H/2);
-  const light=brush.createRadialGradient(0,0,0,0,0,Math.max(W,H)*.73);
-  light.addColorStop(0,'#f51c12');light.addColorStop(.18,'#78050a');
-  light.addColorStop(.48,'#260207');light.addColorStop(1,'#040304');
-  brush.fillStyle=light;brush.fillRect(-W/2,-H/2,W,H);
-  brush.rotate(.055*Math.sin(t*Math.PI));
-  for(let j=22;j>=0;j--){
-    const z=(j/22-depth*1.65+2)%1;
-    const k=.094/(.072+z);
-    brush.strokeStyle='rgba(255,43,32,'+(.045+.42*(1-z)**4)+')';
-    brush.lineWidth=1.3+2.8*k;
-    brush.strokeRect(-W*k,-H*k,2*W*k,2*H*k);
-  }
-  for(const point of streaks){
-    const z=(point.z-depth*1.95+2)%1;
-    const k=.38/(z+.045),x=point.x*W*k,y=point.y*H*k;
-    const tail=1+.055*(.2+t)*k;
-    brush.beginPath();brush.moveTo(x,y);brush.lineTo(x*tail,y*tail);
-    brush.strokeStyle='rgba(255,169,149,'+(.48*(1-z))+')';brush.lineWidth=1.35;
-    brush.stroke();
-  }
-  brush.restore();
 }
 
 // Folded petals modeled as a tapered mesh, suspended at different depths.
@@ -384,13 +328,12 @@ let prev=0,lastFrame=0,time=0;
 const backdrop=$('.scene img');
 function frame(now){
   const dt=Math.min(.1,(now-prev)*.001);prev=now;
-  travel(now);
   rotate(dt);
   if(!reduced.matches && now-lastFrame>1000/50){
     time+=Math.min(.1,(now-lastFrame)*.001);lastFrame=now;
     mouse.x=MathUtils.damp(mouse.x,pointer.x,3,dt*2);
     mouse.y=MathUtils.damp(mouse.y,pointer.y,3,dt*2);
-    if(scrollYRatio<1)backdrop.style.transform='translate(-71.4%,-50%) translate3d('+(-mouse.x*18)+'px,'+(scrollYRatio*85-mouse.y*13)+'px,0) scale('+(1+scrollYRatio*.07)+')';
+    if(activeSection===0)backdrop.style.transform='translate(-71.4%,-50%) translate3d('+(-mouse.x*18)+'px,'+(-mouse.y*13)+'px,0)';
     drift(time);
   }
   requestAnimationFrame(frame);
