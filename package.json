@@ -1,0 +1,8 @@
+{
+  "name":"kartikey-portfolio",
+  "private":true,
+  "type":"module",
+  "scripts":{"build":"esbuild app.js --bundle --minify --outfile=docs/main.js --legal-comments=eof"},
+  "dependencies":{"three":"0.180.0"},
+  "devDependencies":{"esbuild":"0.28.2"}
+}
