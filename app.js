@@ -8,23 +8,23 @@ const nav = [...document.querySelectorAll('nav a')];
 const indexOf = value => (value % 5 + 5) % 5;
 const projects = [
   {
-    title:'Financial Services Cloud migration', art:'pagoda',
+    title:'Financial Services Cloud migration', art:'cloud',
     story:'I led the move to Salesforce Financial Services Cloud at Bajaj Finserv Health. The new Vlocity architecture cut technical debt by 35%.',
     tech:'Financial Services Cloud · Vlocity'
   },{
-    title:'Claim eligibility', art:'gate',
+    title:'Claim eligibility', art:'eligibility',
     story:'I built an OmniStudio framework to check whether a claim qualifies for coverage. It cut processing time by 30%.',
     tech:'Salesforce · OmniStudio'
   },{
-    title:'Real-time claim adjudication', art:'koi',
+    title:'Real-time claim adjudication', art:'signal',
     story:'I connected Salesforce to external systems through REST APIs so claims could be assessed in real time. The integrations handle over 5,000 transactions a day.',
     tech:'Salesforce · REST APIs'
   },{
-    title:'External file storage', art:'armor',
+    title:'External file storage', art:'storage',
     story:'I built an integration that moves files from Salesforce to external storage. It reduced storage consumption in Salesforce by 60%.',
     tech:'Salesforce · External storage'
   },{
-    title:'Medical assessment portal', art:'bridge',
+    title:'Medical assessment portal', art:'portal',
     story:'I built an Experience Cloud portal for real-time medical assessments, with access controls to protect records and APIs to connect external systems.',
     tech:'Experience Cloud · API integration'
   }
@@ -38,7 +38,7 @@ function updateScroll(){
     activeSection=next;
     nav.forEach((a,i)=>i===next?a.setAttribute('aria-current','location'):a.removeAttribute('aria-current'));
   }
-  scrollYRatio = Math.min(1,Math.max(0,scrollY / innerHeight));
+  scrollYRatio = Math.min(1,Math.max(0,scrollY / sections[1].offsetTop));
 }
 addEventListener('scroll',updateScroll,{passive:true});
 addEventListener('resize',updateScroll);
@@ -101,32 +101,38 @@ document.addEventListener('visibilitychange',()=>{
   if(audio && playing)document.hidden?audio.suspend():audio.resume();
 });
 
-// Five images arranged on a tilted hemisphere. CSS3D keeps the project
-// selectors native, focusable buttons even on devices without WebGL.
-const dome=$('#dome'), grid=$('#grid'), ctx=grid.getContext('2d');
+// The camera sits inside the orbit. The tangent of each angle determines
+// the projected distance from the middle of the screen.
+const dome=$('#dome');
 const renderer=new CSS3DRenderer({element:$('#gallery')});
 const camera=new PerspectiveCamera(), world=new Scene(), hemisphere=new Group();
 world.add(hemisphere);
-let w,h,radius,step,position=0,target=0,grab=null,changed=true,show=true;
+let w,h,radius,step,angle,panelWidth,panelHeight,position=0,target=0,grab=null,changed=true,show=true;
 const panels=projects.map((project,i)=>{
   const button=document.createElement('button');
-  button.className='panel';button.setAttribute('aria-label',project.title);
+  button.className='panel';
+  button.style.setProperty('--art','url("./assets/'+project.art+'.webp")');
+  button.setAttribute('aria-label',project.title);
   button.innerHTML='<img src="./assets/'+project.art+'.webp" alt="" draggable="false">';
   const panel=new CSS3DObject(button);hemisphere.add(panel);
   button.onclick=event=>{
     if(event.detail && didDrag)return;
     choose(target+indexOf(i-target+2)-2);
   };
+  // Keep keyboard focus in the visible part of the rotating gallery.
+  button.tabIndex=-1;
   return panel;
 });
 function choose(value){
   target=value;
   const active=indexOf(value), project=projects[active];
+  if(document.activeElement?.classList.contains('panel'))panels[active].element.focus({preventScroll:true});
   $('.counter strong').textContent='0'+(active+1);
   $('#project-text h3').textContent=project.title;
   $('#project-text p').textContent=project.story;
   $('.tech').textContent=project.tech;
   panels.forEach((card,i)=>{
+    card.element.tabIndex=i===active?0:-1;
     if(i===active)card.element.setAttribute('aria-current','true');
     else card.element.removeAttribute('aria-current');
   });
@@ -137,7 +143,7 @@ choose(0);
 $('#prev').onclick=()=>choose(target-1);
 $('#next').onclick=()=>choose(target+1);
 addEventListener('keydown',e=>{
-  if(activeSection!==1 || e.altKey || e.metaKey || e.ctrlKey)return;
+  if(grab || activeSection!==1 || e.altKey || e.metaKey || e.ctrlKey)return;
   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
     e.preventDefault();choose(target+(e.key==='ArrowRight'?1:-1));
   }
@@ -146,7 +152,7 @@ let didDrag=false;
 dome.addEventListener('pointerdown',event=>{
   if(!event.isPrimary || event.button!==0)return;
   didDrag=false;
-  grab={x:event.clientX,start:position,id:event.pointerId};
+  grab={x:event.clientX,start:position,id:event.pointerId,at:event.timeStamp,last:event.clientX,speed:0};
 });
 dome.addEventListener('pointermove',event=>{
   if(!grab || event.pointerId!==grab.id)return;
@@ -155,13 +161,20 @@ dome.addEventListener('pointermove',event=>{
     dome.setPointerCapture(grab.id);
     didDrag=true;dome.classList.add('dragging');
   }
-  if(didDrag){position=grab.start+delta/step;changed=true}
+  if(didDrag){
+    const elapsed=Math.max(1,event.timeStamp-grab.at);
+    grab.speed=grab.speed*.52+.48*(grab.last-event.clientX)/elapsed;
+    grab.last=event.clientX;grab.at=event.timeStamp;
+    position=grab.start+delta/step;changed=true;
+  }
 });
 function release(e){
   if(grab && e.pointerId===grab.id){
     if(didDrag){
-      let nearest=Math.round(position);
-      if(nearest===Math.round(grab.start)&&Math.abs(position-grab.start)>.14)
+      const velocity=e.type==='pointerup' && e.timeStamp-grab.at<90 && !reduced.matches?grab.speed:0;
+      const coast=MathUtils.clamp(velocity*113/step,-.65,.65);
+      let nearest=Math.round(position+coast);
+      if(Math.round(position)===Math.round(grab.start)&&nearest===Math.round(grab.start)&&Math.abs(position-grab.start)>.14)
         nearest+=Math.sign(position-grab.start);
       choose(nearest);
     }
@@ -171,7 +184,7 @@ function release(e){
 addEventListener('pointerup',release);addEventListener('pointercancel',release);
 let wheelDelta=0,lastWheel=0;
 dome.addEventListener('wheel',e=>{
-  if(Math.abs(e.deltaX)<=Math.abs(e.deltaY))return;
+  if(grab || Math.abs(e.deltaX)<=Math.abs(e.deltaY))return;
   e.preventDefault();
   if(performance.now()-lastWheel<390)return;
   wheelDelta+=e.deltaX;
@@ -179,80 +192,120 @@ dome.addEventListener('wheel',e=>{
 },{passive:false});
 new IntersectionObserver(entries=>{show=entries[0].isIntersecting;changed=true}).observe(dome);
 
-const v=new Vector3(), axis=new Vector3(1,0,0);
+const v=new Vector3();
+let approach=0, oldApproach=-1;
 function layout(){
   w=dome.clientWidth;h=dome.clientHeight;
-  const ratio=Math.min(2,devicePixelRatio);
-  grid.width=w*ratio;grid.height=h*ratio;
-  ctx.setTransform(ratio,0,0,ratio,0,0);
   renderer.setSize(w,h);
-  radius=Math.min(w<760?w*1.15:w*.594,h*1.53);
-  step=radius*.45;
-  const distance=radius*3.4;
-  camera.position.set(0,0,radius+distance);
-  camera.fov=MathUtils.radToDeg(2*Math.atan(h/(2*distance)));
-  camera.aspect=w/h;camera.near=1;camera.far=radius*10;
-  camera.updateProjectionMatrix();camera.updateMatrixWorld();
-  panels.forEach(panel=>{
-    panel.element.style.width=radius*.46+'px';
-    panel.element.style.height=radius*.452+'px';
-  });
+  const compact=w<760;
+  panelWidth=Math.min(w*(compact ? .64 : .305),h*1.015);
+  panelHeight=panelWidth/1.51;
+  // Three large panels face inward. The two further around the curve
+  // stay out of frame until rotation brings them into view.
+  radius=Math.min(w*.85,panelWidth*2.82);
+  angle=2*Math.atan(panelWidth/(2*radius))*(compact ? 1.055 : 1.16);
+  step=panelWidth*1.02;
+  camera.fov=MathUtils.radToDeg(2*Math.atan(h/(2*radius)));
+  camera.aspect=w/h;camera.near=1;camera.far=radius*6;
+  camera.updateProjectionMatrix();
+  for(const panel of panels){
+    panel.element.style.width=panelWidth+'px';
+    panel.element.style.height=panelHeight+'px';
+  }
   changed=true;
 }
 new ResizeObserver(layout).observe(dome);
 layout();
-function point(longitude,latitude){
-  v.setFromSphericalCoords(radius,Math.PI/2-latitude,longitude)
-    .applyMatrix4(hemisphere.matrixWorld).project(camera);
-  ctx.lineTo((1+v.x)*w*.5,(1-v.y)*h*.5);
-}
-function drawGrid(){
-  ctx.clearRect(0,0,w,h);
-  ctx.lineWidth=.8;
-  for(let row=-4;row<=4;row++){
-    ctx.beginPath();
-    for(let i=-70;i<=70;i++)point(i*Math.PI/140,row*.139);
-    ctx.strokeStyle=row===0?'#fc413da8':'#c52e2e57';ctx.stroke();
-  }
-  ctx.beginPath();
-  const phase=position%(.25);
-  for(let j=-12;j<=12;j++){
-    const lon=(j*.25-phase)*.53;
-    if(Math.abs(lon)>Math.PI/2)continue;
-    for(let i=-16;i<=16;i++){
-      if(i===-16){ctx.beginPath()}
-      point(lon,i*.035);
-    }
-    ctx.strokeStyle='#e33e3e46';ctx.stroke();
-  }
-  ctx.globalCompositeOperation='destination-in';
-  const fade=ctx.createLinearGradient(0,0,0,h);
-  fade.addColorStop(0,'transparent');fade.addColorStop(.28,'black');
-  fade.addColorStop(.74,'black');fade.addColorStop(1,'transparent');
-  ctx.fillStyle=fade;ctx.fillRect(0,0,w,h);ctx.globalCompositeOperation='source-over';
-}
+
 function rotate(dt){
   if(!show)return;
   if(!grab && position!==target){
-    position=MathUtils.damp(position,target,9,dt);
+    position=MathUtils.damp(position,target,8.6,dt);
     if(Math.abs(position-target)<.0006 || reduced.matches)position=target;
     changed=true;
   }
-  if(!changed)return;
+  if(!changed && oldApproach===approach)return;
+  oldApproach=approach;
   changed=false;
-  const tilt=.235;
-  hemisphere.rotation.x=tilt;
-  hemisphere.position.y=radius*(Math.sin(tilt)-.056);
+  // Dolly back out of the centre panel on arrival.
+  camera.position.set(0,-h*.027,-radius*.61*approach);
+  hemisphere.rotation.z=-.075*approach;
   panels.forEach((panel,index)=>{
     const offset=indexOf(index-position+2.5)-2.5;
-    const gap=Math.abs(offset), theta=offset*(.505+.025*gap*gap);
-    panel.position.setFromSphericalCoords(radius,Math.PI/2,theta);
-    panel.quaternion.setFromAxisAngle(axis,-tilt);
-    panel.rotateY(theta*.75);
-    panel.scale.setScalar(1-.093*gap);
-    panel.element.style.opacity=Math.max(0,(1-.20*gap)*Math.min(1,(2.5-gap)*2));
+    const theta=offset*angle;
+    panel.position.set(radius*Math.sin(theta),0,-radius*Math.cos(theta));
+    panel.rotation.y=-theta;
+    const distance=Math.abs(offset);
+    panel.visible=distance<2.46 && Math.abs(theta)<1.47;
+    panel.element.style.opacity=String(MathUtils.clamp((2.46-distance)*4,0,1));
+    panel.element.style.filter='brightness('+(1-.095*Math.min(1,distance))+')';
   });
-  renderer.render(world,camera);drawGrid();
+  renderer.render(world,camera);
+}
+
+// A short flight through a dim, red-lit passage bridges the two scenes.
+// The transition never intercepts scroll or pointer events.
+const portal=$('#passage'), brush=portal.getContext('2d');
+const atmosphere=$('#atmosphere');
+const streaks=Array.from({length:140},(_,i)=>({
+  x:Math.cos(i*137.508)*(.14+(i%13)*.055),
+  y:Math.sin(i*137.508)*(.14+(i%13)*.055),
+  z:(i*.618034)%1
+}));
+let launch=0, armed=true, previousView=0, skipUntil=0;
+document.querySelectorAll('a[href^="#"]:not([href="#projects"])').forEach(link=>{
+  link.addEventListener('click',()=>{skipUntil=performance.now()+1250});
+});
+function enter(){
+  if(!armed || reduced.matches)return;
+  armed=false;
+  launch=performance.now();
+  portal.width=innerWidth;portal.height=innerHeight;
+  portal.hidden=false;
+}
+document.querySelectorAll('a[href="#projects"]').forEach(link=>link.addEventListener('click',e=>{
+  if(!e.ctrlKey && !e.metaKey && !e.shiftKey && activeSection!==1)enter();
+}));
+function travel(now){
+  const workTop=sections[1].getBoundingClientRect().top/innerHeight;
+  const view=MathUtils.clamp(1-Math.abs(workTop),0,1);
+  if(view<.05 && !launch)armed=true;
+  if(now>skipUntil && previousView<.4 && view>=.4 && view<.96 && view>previousView)enter();
+  previousView=view;
+  const fade=MathUtils.smoothstep(view,.1,.84);
+  atmosphere.style.opacity=String(1-.93*fade);
+  if(!launch)return;
+  const t=Math.max(0,(now-launch)/1180);
+  if(t>=1 || reduced.matches || (t>.55 && view<.1)){
+    launch=0;portal.hidden=true;approach=0;return;
+  }
+  const W=portal.width,H=portal.height,depth=t*t;
+  approach=1-MathUtils.smootherstep(t,.33,1);
+  const alpha=MathUtils.smoothstep(t,0,.24)*(1-MathUtils.smoothstep(t,.48,.9));
+  portal.style.opacity=String(alpha);
+  if(!alpha)return;
+  brush.save();brush.translate(W/2,H/2);
+  const light=brush.createRadialGradient(0,0,0,0,0,Math.max(W,H)*.73);
+  light.addColorStop(0,'#f51c12');light.addColorStop(.18,'#78050a');
+  light.addColorStop(.48,'#260207');light.addColorStop(1,'#040304');
+  brush.fillStyle=light;brush.fillRect(-W/2,-H/2,W,H);
+  brush.rotate(.055*Math.sin(t*Math.PI));
+  for(let j=22;j>=0;j--){
+    const z=(j/22-depth*1.65+2)%1;
+    const k=.094/(.072+z);
+    brush.strokeStyle='rgba(255,43,32,'+(.045+.42*(1-z)**4)+')';
+    brush.lineWidth=1.3+2.8*k;
+    brush.strokeRect(-W*k,-H*k,2*W*k,2*H*k);
+  }
+  for(const point of streaks){
+    const z=(point.z-depth*1.95+2)%1;
+    const k=.38/(z+.045),x=point.x*W*k,y=point.y*H*k;
+    const tail=1+.055*(.2+t)*k;
+    brush.beginPath();brush.moveTo(x,y);brush.lineTo(x*tail,y*tail);
+    brush.strokeStyle='rgba(255,169,149,'+(.48*(1-z))+')';brush.lineWidth=1.35;
+    brush.stroke();
+  }
+  brush.restore();
 }
 
 // Folded petals modeled as a tapered mesh, suspended at different depths.
@@ -331,6 +384,7 @@ let prev=0,lastFrame=0,time=0;
 const backdrop=$('.scene img');
 function frame(now){
   const dt=Math.min(.1,(now-prev)*.001);prev=now;
+  travel(now);
   rotate(dt);
   if(!reduced.matches && now-lastFrame>1000/50){
     time+=Math.min(.1,(now-lastFrame)*.001);lastFrame=now;
